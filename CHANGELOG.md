@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## v0.3.0 (2026-12-17)
+
+### Other Changes
+- chore(submodule): atualiza fzl-fund-ui para dd1372d
+
 ## v0.2.0 (2026-12-17)
 
 ### Features
