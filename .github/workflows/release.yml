@@ -1,0 +1,64 @@
+name: Semantic Release & Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Incremento semântico automático (patch, minor ou major)'
+        required: true
+        default: 'minor'
+        type: choice
+        options:
+          - 'patch'
+          - 'minor'
+          - 'major'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.semver.outputs.version }}
+      tag_name: ${{ steps.semver.outputs.tag_name }}
+    steps:
+      - name: Checkout repository (with submodules)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Compute next semantic release, tag and push
+        id: semver
+        run: |
+          RESULT=$(node fzl-fund-ui/appshell-lit/scripts/release.mjs "${{ inputs.bump }}" --push)
+          echo "$RESULT"
+          VERSION=$(node -e "const r = JSON.parse(process.argv[1]); process.stdout.write(r.nextVersion)" "$RESULT")
+          TAG_NAME=$(node -e "const r = JSON.parse(process.argv[1]); process.stdout.write(r.tagName)" "$RESULT")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: release
+    uses: ./.github/workflows/deploy.yml
+    with:
+      target_ref: ${{ needs.release.outputs.tag_name }}
+      release_version: ${{ needs.release.outputs.version }}

@@ -5,7 +5,29 @@ on:
     branches:
       - production
       - main
+      - release
+    tags:
+      - 'v*.*.*'
   workflow_dispatch:
+    inputs:
+      target_ref:
+        description: 'Branch ou tag para deploy/rollback no GitHub Pages'
+        required: true
+        default: 'main'
+        type: choice
+        options:
+          - 'main'
+          - 'release'
+  workflow_call:
+    inputs:
+      target_ref:
+        required: false
+        type: string
+        default: 'release'
+      release_version:
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -23,6 +45,7 @@ jobs:
       - name: Checkout repository (with submodules)
         uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.target_ref || github.ref }}
           submodules: recursive
 
       - name: Setup Node.js
@@ -36,6 +59,7 @@ jobs:
 
       - name: Build static PWA
         env:
+          APPSHELL_RELEASE_VERSION: ${{ inputs.release_version || (github.ref_type == 'tag' && github.ref_name) || '' }}
           VITE_APPSHELL_ANALYTICS_ID: ${{ vars.VITE_APPSHELL_ANALYTICS_ID || vars.VITE_GA4_MEASUREMENT_ID }}
         run: npm run build
 
